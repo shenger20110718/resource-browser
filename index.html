@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>资源浏览器</title>
+<style>
+  :root{
+    --bg:#f5f7fa; --card:#ffffff; --text:#1f2937; --muted:#6b7280;
+    --primary:#2563eb; --primary-dark:#1d4ed8; --danger:#dc2626;
+    --border:#e5e7eb; --radius:12px;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);min-height:100vh;}
+  header{background:var(--card);border-bottom:1px solid var(--border);padding:14px 20px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:10;}
+  header h1{font-size:18px;display:flex;align-items:center;gap:8px;}
+  header h1 svg{width:22px;height:22px;fill:var(--primary);}
+  .header-actions{display:flex;gap:10px;align-items:center;}
+  .btn{border:none;border-radius:8px;padding:8px 16px;font-size:14px;cursor:pointer;transition:.2s;}
+  .btn-primary{background:var(--primary);color:#fff;}
+  .btn-primary:hover{background:var(--primary-dark);}
+  .btn-ghost{background:transparent;color:var(--muted);border:1px solid var(--border);}
+  .btn-ghost:hover{color:var(--text);border-color:var(--muted);}
+  .btn-danger{background:var(--danger);color:#fff;}
+  main{max-width:1100px;margin:0 auto;padding:24px 20px 60px;}
+  .toolbar{display:flex;gap:12px;margin-bottom:20px;flex-wrap:wrap;align-items:center;}
+  .search{flex:1;min-width:220px;position:relative;}
+  .search input{width:100%;padding:10px 14px 10px 38px;border:1px solid var(--border);border-radius:10px;font-size:14px;background:var(--card);outline:none;}
+  .search input:focus{border-color:var(--primary);}
+  .search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:16px;height:16px;fill:var(--muted);}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px;}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:16px;cursor:pointer;transition:.2s;display:flex;flex-direction:column;gap:10px;}
+  .card:hover{box-shadow:0 4px 16px rgba(0,0,0,.08);transform:translateY(-2px);}
+  .card-top{display:flex;align-items:center;gap:10px;}
+  .file-icon{width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+  .file-icon svg{width:22px;height:22px;}
+  .icon-image{background:#e0f2fe;} .icon-image svg{fill:#0284c7;}
+  .icon-video{background:#fce7f3;} .icon-video svg{fill:#db2777;}
+  .icon-audio{background:#fef3c7;} .icon-audio svg{fill:#d97706;}
+  .icon-apk{background:#dcfce7;} .icon-apk svg{fill:#16a34a;}
+  .icon-doc{background:#e0e7ff;} .icon-doc svg{fill:#4f46e5;}
+  .icon-file{background:#f3f4f6;} .icon-file svg{fill:#6b7280;}
+  .card-name{font-size:14px;font-weight:600;word-break:break-all;line-height:1.4;}
+  .card-meta{font-size:12px;color:var(--muted);}
+  .card-actions{display:flex;gap:8px;margin-top:auto;}
+  .card-actions .btn{flex:1;padding:6px 0;font-size:13px;}
+  .empty{text-align:center;color:var(--muted);padding:80px 0;}
+  .empty svg{width:56px;height:56px;fill:#d1d5db;margin-bottom:12px;}
+  .modal-mask{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;z-index:100;padding:20px;}
+  .modal-mask.show{display:flex;}
+  .modal{background:var(--card);border-radius:16px;max-width:860px;width:100%;max-height:90vh;overflow:auto;padding:20px;}
+  .modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;gap:10px;}
+  .modal-head h3{font-size:15px;word-break:break-all;}
+  .modal-body{background:#f9fafb;border-radius:10px;min-height:200px;display:flex;align-items:center;justify-content:center;overflow:auto;}
+  .modal-body img,.modal-body video{max-width:100%;max-height:65vh;}
+  .modal-body iframe{width:100%;height:65vh;border:none;background:#fff;}
+  .modal-body audio{width:90%;}
+  .modal-body .no-preview{color:var(--muted);font-size:14px;padding:40px;text-align:center;}
+  .close-x{background:none;border:none;font-size:22px;cursor:pointer;color:var(--muted);line-height:1;}
+  .admin-panel{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:18px;margin-bottom:20px;display:none;}
+  .admin-panel.show{display:block;}
+  .admin-panel h3{font-size:15px;margin-bottom:12px;}
+  .upload-zone{border:2px dashed var(--border);border-radius:10px;padding:28px;text-align:center;color:var(--muted);cursor:pointer;transition:.2s;}
+  .upload-zone:hover{border-color:var(--primary);color:var(--primary);}
+  .upload-zone.drag{border-color:var(--primary);background:#eff6ff;}
+  .token-row{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;}
+  .token-row input{flex:1;min-width:200px;padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-size:13px;}
+  .hint{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.6;}
+  .hint a{color:var(--primary);}
+  .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#1f2937;color:#fff;padding:10px 20px;border-radius:10px;font-size:14px;z-index:200;opacity:0;transition:.3s;pointer-events:none;}
+  .toast.show{opacity:1;}
+  .badge-admin{background:#fef3c7;color:#d97706;font-size:12px;padding:2px 8px;border-radius:6px;}
+  .login-mask{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;z-index:100;}
+  .login-mask.show{display:flex;}
+  .login-box{background:var(--card);border-radius:16px;padding:24px;width:320px;}
+  .login-box h3{font-size:16px;margin-bottom:14px;}
+  .login-box input{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:8px;margin-bottom:12px;font-size:14px;}
+  .login-err{color:var(--danger);font-size:13px;margin-bottom:10px;display:none;}
+  @media(max-width:600px){.grid{grid-template-columns:repeat(2,1fr);}}
+</style>
+</head>
+<body>
+<header>
+  <h1><svg viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>资源浏览器 <span id="adminBadge" class="badge-admin" style="display:none">管理员</span></h1>
+  <div class="header-actions">
+    <button class="btn btn-ghost" id="refreshBtn">刷新</button>
+    <button class="btn btn-primary" id="loginBtn">管理员登录</button>
+    <button class="btn btn-ghost" id="logoutBtn" style="display:none">退出管理</button>
+  </div>
+</header>
+
+<main>
+  <div class="admin-panel" id="adminPanel">
+    <h3>上传资源到网站</h3>
+    <div class="upload-zone" id="uploadZone">
+      点击选择文件，或把文件拖到这里<br><small>支持视频、图片、音频、安装包、文档等，单文件建议小于 50MB</small>
+    </div>
+    <input type="file" id="fileInput" multiple style="display:none">
+    <div class="token-row">
+      <input type="password" id="tokenInput" placeholder="粘贴 GitHub 令牌（Token），用于上传和删除文件">
+      <button class="btn btn-primary" id="saveTokenBtn">保存令牌</button>
+    </div>
+    <p class="hint">上传的文件会保存到本网站的 GitHub 仓库，所有访客都能浏览和下载。令牌只保存在你自己的浏览器里。还没有令牌？<a href="https://github.com/settings/tokens/new?scopes=repo&description=resource-upload" target="_blank">点这里创建</a>（勾选 repo 权限即可）。</p>
+  </div>
+
+  <div class="toolbar">
+    <div class="search">
+      <svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14z"/></svg>
+      <input type="text" id="searchInput" placeholder="搜索资源名称…">
+    </div>
+  </div>
+
+  <div class="grid" id="grid"></div>
+  <div class="empty" id="empty" style="display:none">
+    <svg viewBox="0 0 24 24"><path d="M2 6a2 2 0 0 1 2-2h5l2 2h9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6z"/></svg>
+    <p>暂无资源，管理员登录后可上传</p>
+  </div>
+</main>
+
+<!-- 预览弹窗 -->
+<div class="modal-mask" id="previewMask">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="previewTitle"></h3>
+      <button class="close-x" id="previewClose">×</button>
+    </div>
+    <div class="modal-body" id="previewBody"></div>
+    <div class="card-actions" style="margin-top:14px">
+      <a class="btn btn-primary" id="previewDownload" target="_blank" rel="noopener" style="text-align:center;text-decoration:none">下载文件</a>
+      <button class="btn btn-danger" id="previewDelete" style="display:none">删除此资源</button>
+    </div>
+  </div>
+</div>
+
+<!-- 登录弹窗 -->
+<div class="login-mask" id="loginMask">
+  <div class="login-box">
+    <h3>管理员登录</h3>
+    <input type="text" id="userInput" placeholder="账号" autocomplete="username">
+    <input type="password" id="passInput" placeholder="密码" autocomplete="current-password">
+    <p class="login-err" id="loginErr">账号或密码不对，再试试</p>
+    <div style="display:flex;gap:10px">
+      <button class="btn btn-primary" id="doLoginBtn" style="flex:1">登录</button>
+      <button class="btn btn-ghost" id="cancelLoginBtn" style="flex:1">取消</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const CONFIG = {
+  owner: "shenger20110718",
+  repo: "resource-browser",
+  branch: "main",
+  dir: "files"
+};
+const API = `https://api.github.com/repos/${CONFIG.owner}/${CONFIG.repo}/contents/${CONFIG.dir}`;
+
+let resources = [];
+let isAdmin = sessionStorage.getItem("isAdmin") === "1";
+let currentPreview = null;
+
+const $ = id => document.getElementById(id);
+
+function toast(msg){
+  const t = $("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(t._timer);
+  t._timer = setTimeout(()=>t.classList.remove("show"), 2600);
+}
+
+function getToken(){ return localStorage.getItem("gh_token") || ""; }
+
+function fileKind(name){
+  const ext = name.split(".").pop().toLowerCase();
+  if(["png","jpg","jpeg","gif","webp","svg","bmp","ico"].includes(ext)) return "image";
+  if(["mp4","webm","mov","mkv","avi"].includes(ext)) return "video";
+  if(["mp3","wav","ogg","flac","m4a","aac"].includes(ext)) return "audio";
+  if(["apk","exe","dmg","ipa","msi","zip","rar","7z","tar","gz"].includes(ext)) return "apk";
+  if(["pdf","doc","docx","xls","xlsx","ppt","pptx","txt","md","csv"].includes(ext)) return "doc";
+  return "file";
+}
+
+const ICONS = {
+  image:'<svg viewBox="0 0 24 24"><path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3 3.5-4.5 4.5 6H5l3.5-4.5z"/></svg>',
+  video:'<svg viewBox="0 0 24 24"><path d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11l-4 4z"/></svg>',
+  audio:'<svg viewBox="0 0 24 24"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg>',
+  apk:'<svg viewBox="0 0 24 24"><path d="M12 2a1 1 0 0 1 1 1v1.06A7 7 0 0 1 19 11H5a7 7 0 0 1 6-6.94V3a1 1 0 0 1 1-1zM7.5 13a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1-3 0v-4A1.5 1.5 0 0 1 7.5 13zm9 0a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1-3 0v-4a1.5 1.5 0 0 1 1.5-1.5zM5 12h14v6a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-6z"/></svg>',
+  doc:'<svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm-1 7V3.5L18.5 9H13z"/></svg>',
+  file:'<svg viewBox="0 0 24 24"><path d="M6 2h9l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"/></svg>'
+};
+
+function fmtSize(bytes){
+  if(bytes < 1024) return bytes + " B";
+  if(bytes < 1048576) return (bytes/1024).toFixed(1) + " KB";
+  if(bytes < 1073741824) return (bytes/1048576).toFixed(1) + " MB";
+  return (bytes/1073741824).toFixed(2) + " GB";
+}
+
+async function loadResources(){
+  $("empty").style.display = "none";
+  $("grid").innerHTML = '<p style="grid-column:1/-1;text-align:center;color:var(--muted);padding:40px 0">加载中…</p>';
+  try{
+    const res = await fetch(API + "?t=" + Date.now());
+    if(res.status === 404){ resources = []; }
+    else if(!res.ok) throw new Error("HTTP " + res.status);
+    else{
+      const list = await res.json();
+      resources = Array.isArray(list) ? list.filter(f => f.type === "file") : [];
+      resources.sort((a,b)=> a.name.localeCompare(b.name, "zh-CN"));
+    }
+  }catch(e){
+    $("grid").innerHTML = '<p style="grid-column:1/-1;text-align:center;color:var(--muted);padding:40px 0">加载失败，请点右上角“刷新”重试</p>';
+    return;
+  }
+  render();
+}
+
+function render(){
+  const kw = $("searchInput").value.trim().toLowerCase();
+  const list = kw ? resources.filter(r => r.name.toLowerCase().includes(kw)) : resources;
+  $("empty").style.display = list.length ? "none" : "block";
+  $("grid").innerHTML = list.map(r => {
+    const kind = fileKind(r.name);
+    return `<div class="card" data-name="${r.name.replace(/"/g,"&quot;")}">
+      <div class="card-top">
+        <div class="file-icon icon-${kind}">${ICONS[kind]}</div>
+        <div><div class="card-name">${r.name}</div><div class="card-meta">${fmtSize(r.size)}</div></div>
+      </div>
+      <div class="card-actions">
+        <button class="btn btn-ghost" onclick="event.stopPropagation();openPreview('${encodeURIComponent(r.name)}')">预览</button>
+        <a class="btn btn-primary" href="${r.download_url}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="text-align:center;text-decoration:none">下载</a>
+        ${isAdmin ? `<button class="btn btn-danger" onclick="event.stopPropagation();deleteResource('${encodeURIComponent(r.name)}')">删除</button>` : ""}
+      </div>
+    </div>`;
+  }).join("");
+}
+
+function openPreview(encodedName){
+  const name = decodeURIComponent(encodedName);
+  const item = resources.find(r => r.name === name);
+  if(!item) return;
+  currentPreview = item;
+  $("previewTitle").textContent = name;
+  $("previewDownload").href = item.download_url;
+  $("previewDelete").style.display = isAdmin ? "block" : "none";
+  const kind = fileKind(name);
+  const ext = name.split(".").pop().toLowerCase();
+  const body = $("previewBody");
+  const url = item.download_url;
+  if(kind === "image") body.innerHTML = `<img src="${url}" alt="">`;
+  else if(kind === "video") body.innerHTML = `<video src="${url}" controls autoplay></video>`;
+  else if(kind === "audio") body.innerHTML = `<audio src="${url}" controls autoplay></audio>`;
+  else if(ext === "pdf") body.innerHTML = `<iframe src="${url}"></iframe>`;
+  else if(["txt","md","csv","json","log"].includes(ext))
+    fetch(url).then(r=>r.text()).then(t=>{
+      body.innerHTML = `<pre style="padding:16px;white-space:pre-wrap;word-break:break-all;font-size:13px;width:100%"></pre>`;
+      body.querySelector("pre").textContent = t.slice(0, 50000);
+    }).catch(()=>body.innerHTML = noPreview());
+  else body.innerHTML = `<div class="no-preview">该类型不支持在线预览<br>点击下方“下载文件”获取</div>`;
+  $("previewMask").classList.add("show");
+}
+function noPreview(){ return '<div class="no-preview">加载失败</div>'; }
+
+$("previewClose").onclick = () => {
+  $("previewMask").classList.remove("show");
+  $("previewBody").innerHTML = "";
+};
+$("previewMask").onclick = e => { if(e.target === $("previewMask")) $("previewClose").onclick(); };
+
+$("previewDelete").onclick = () => {
+  if(currentPreview) deleteResource(encodeURIComponent(currentPreview.name));
+};
+
+async function deleteResource(encodedName){
+  const name = decodeURIComponent(encodedName);
+  const item = resources.find(r => r.name === name);
+  if(!item) return;
+  if(!getToken()){ toast("请先在管理面板保存 GitHub 令牌"); return; }
+  if(!confirm(`确定删除「${name}」吗？删除后无法恢复。`)) return;
+  try{
+    const res = await fetch(`${API}/${encodeURIComponent(name)}`, {
+      method: "DELETE",
+      headers: { "Authorization": "token " + getToken(), "Content-Type": "application/json" },
+      body: JSON.stringify({ message: "删除资源 " + name, sha: item.sha, branch: CONFIG.branch })
+    });
+    if(!res.ok) throw new Error("HTTP " + res.status);
+    toast("已删除：" + name);
+    $("previewClose").onclick();
+    loadResources();
+  }catch(e){ toast("删除失败，请检查令牌权限"); }
+}
+
+/* 上传 */
+$("uploadZone").onclick = () => $("fileInput").click();
+$("fileInput").onchange = e => { uploadFiles([...e.target.files]); e.target.value = ""; };
+["dragover","dragenter"].forEach(ev => $("uploadZone").addEventListener(ev, e => { e.preventDefault(); $("uploadZone").classList.add("drag"); }));
+["dragleave","drop"].forEach(ev => $("uploadZone").addEventListener(ev, e => { e.preventDefault(); $("uploadZone").classList.remove("drag"); }));
+$("uploadZone").addEventListener("drop", e => uploadFiles([...e.dataTransfer.files]));
+
+function readAsBase64(file){
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result.split(",")[1]);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+async function uploadFiles(files){
+  if(!files.length) return;
+  if(!getToken()){ toast("请先在下方保存 GitHub 令牌"); return; }
+  for(const file of files){
+    toast(`正在上传：${file.name}`);
+    try{
+      const content = await readAsBase64(file);
+      let res = await fetch(`${API}/${encodeURIComponent(file.name)}`, {
+        method: "PUT",
+        headers: { "Authorization": "token " + getToken(), "Content-Type": "application/json" },
+        body: JSON.stringify({ message: "上传资源 " + file.name, content, branch: CONFIG.branch })
+      });
+      if(res.status === 422){ // 已存在，覆盖
+        const old = await fetch(`${API}/${encodeURIComponent(file.name)}`).then(r=>r.json());
+        res = await fetch(`${API}/${encodeURIComponent(file.name)}`, {
+          method: "PUT",
+          headers: { "Authorization": "token " + getToken(), "Content-Type": "application/json" },
+          body: JSON.stringify({ message: "更新资源 " + file.name, content, sha: old.sha, branch: CONFIG.branch })
+        });
+      }
+      if(!res.ok) throw new Error("HTTP " + res.status);
+      toast("上传成功：" + file.name);
+    }catch(e){
+      toast("上传失败：" + file.name + (files.length>1?"，继续下一个":""));
+    }
+  }
+  loadResources();
+}
+
+$("saveTokenBtn").onclick = () => {
+  const v = $("tokenInput").value.trim();
+  if(!v){ toast("请输入令牌"); return; }
+  localStorage.setItem("gh_token", v);
+  toast("令牌已保存到本浏览器");
+};
+
+/* 登录 */
+$("loginBtn").onclick = () => { if(!isAdmin){ $("loginMask").classList.add("show"); $("loginErr").style.display="none"; } };
+$("cancelLoginBtn").onclick = () => $("loginMask").classList.remove("show");
+$("doLoginBtn").onclick = doLogin;
+$("passInput").onkeydown = e => { if(e.key === "Enter") doLogin(); };
+
+function doLogin(){
+  const u = $("userInput").value.trim();
+  const p = $("passInput").value;
+  if(u === "cs" && p === "qaz123cs"){
+    isAdmin = true;
+    sessionStorage.setItem("isAdmin", "1");
+    $("loginMask").classList.remove("show");
+    applyAdminUI();
+    render();
+    toast("欢迎回来，管理员");
+  }else{
+    $("loginErr").style.display = "block";
+  }
+}
+
+function applyAdminUI(){
+  $("adminBadge").style.display = isAdmin ? "inline-block" : "none";
+  $("adminPanel").classList.toggle("show", isAdmin);
+  $("loginBtn").style.display = isAdmin ? "none" : "inline-block";
+  $("logoutBtn").style.display = isAdmin ? "inline-block" : "none";
+  if(isAdmin) $("tokenInput").value = getToken();
+}
+
+$("logoutBtn").onclick = () => {
+  isAdmin = false;
+  sessionStorage.removeItem("isAdmin");
+  applyAdminUI();
+  render();
+};
+
+$("refreshBtn").onclick = loadResources;
+$("searchInput").oninput = render;
+
+loadResources().then(applyAdminUI);
+</script>
+</body>
+</html>
